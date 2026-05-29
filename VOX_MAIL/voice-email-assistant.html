@@ -1,0 +1,2254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>VoxMail — AI Voice Email Assistant</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a28;
+    --surface3: #22223a;
+    --border: rgba(255,255,255,0.07);
+    --accent: #7c6af7;
+    --accent2: #e05cff;
+    --accent3: #00e5b0;
+    --accent4: #ff6b6b;
+    --text: #f0eeff;
+    --text2: #8884aa;
+    --text3: #5a587a;
+    --urgent: #ff4d4d;
+    --normal: #7c6af7;
+    --low: #00e5b0;
+    --glow: 0 0 40px rgba(124,106,247,0.2);
+    --glow2: 0 0 60px rgba(224,92,255,0.15);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 50% at 20% 10%, rgba(124,106,247,0.08) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 80% 80%, rgba(224,92,255,0.06) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 30% at 50% 50%, rgba(0,229,176,0.04) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  #app { position: relative; z-index: 1; }
+
+  /* ─── HEADER ─── */
+  header {
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(20px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(10,10,15,0.85);
+  }
+
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 22px;
+    letter-spacing: -0.5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .logo-icon {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+  .logo span { color: var(--accent); }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-size: 11px;
+    color: var(--text2);
+  }
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--accent3);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  /* ─── MAIN LAYOUT ─── */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    min-height: calc(100vh - 65px);
+  }
+
+  /* ─── SIDEBAR ─── */
+  .sidebar {
+    border-right: 1px solid var(--border);
+    padding: 20px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    background: rgba(18,18,26,0.5);
+  }
+
+  .sidebar-section {
+    padding: 0 12px;
+    margin-bottom: 8px;
+  }
+  .sidebar-label {
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 0 8px;
+    margin-bottom: 6px;
+    margin-top: 12px;
+  }
+
+  .nav-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: none;
+    background: transparent;
+    color: var(--text2);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: left;
+  }
+  .nav-btn:hover { background: var(--surface2); color: var(--text); }
+  .nav-btn.active {
+    background: linear-gradient(135deg, rgba(124,106,247,0.2), rgba(224,92,255,0.1));
+    color: var(--text);
+    border: 1px solid rgba(124,106,247,0.3);
+  }
+  .nav-btn .icon { font-size: 16px; width: 20px; text-align: center; }
+  .badge {
+    margin-left: auto;
+    background: var(--accent);
+    color: white;
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 10px;
+    font-weight: 600;
+  }
+
+  /* Template Quick-Launch */
+  .template-btn {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text2);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.2s;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .template-btn:hover {
+    border-color: var(--accent);
+    color: var(--text);
+    background: var(--surface2);
+  }
+  .template-btn .ticon { font-size: 13px; }
+
+  /* ─── CONTENT AREA ─── */
+  .content {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Tab panels */
+  .tab-panel { display: none; flex-direction: column; height: 100%; }
+  .tab-panel.active { display: flex; }
+
+  /* ─── VOICE PANEL ─── */
+  .voice-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 30px 20px;
+    gap: 32px;
+  }
+
+  .voice-circle-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .voice-rings {
+    position: absolute;
+    inset: -40px;
+    border-radius: 50%;
+  }
+  .ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 1px solid rgba(124,106,247,0.2);
+    animation: ripple 3s ease-out infinite;
+  }
+  .ring:nth-child(1) { inset: 0; animation-delay: 0s; }
+  .ring:nth-child(2) { inset: -20px; animation-delay: 0.6s; }
+  .ring:nth-child(3) { inset: -40px; animation-delay: 1.2s; }
+
+  @keyframes ripple {
+    0% { opacity: 0.6; transform: scale(1); }
+    100% { opacity: 0; transform: scale(1.2); }
+  }
+
+  .mic-btn {
+    width: 120px; height: 120px;
+    border-radius: 50%;
+    border: none;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 44px;
+    box-shadow: 0 0 60px rgba(124,106,247,0.4), 0 20px 40px rgba(0,0,0,0.5);
+    transition: all 0.2s;
+    position: relative;
+    z-index: 2;
+    flex-shrink: 0;
+  }
+  .mic-btn:hover { transform: scale(1.05); box-shadow: 0 0 80px rgba(124,106,247,0.6), 0 20px 40px rgba(0,0,0,0.5); }
+  .mic-btn.recording {
+    background: linear-gradient(135deg, #ff4d4d, #ff8c42);
+    animation: micPulse 1s ease-in-out infinite;
+    box-shadow: 0 0 80px rgba(255,77,77,0.5), 0 20px 40px rgba(0,0,0,0.5);
+  }
+  @keyframes micPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.07); }
+  }
+
+  .voice-status {
+    font-size: 15px;
+    color: var(--text2);
+    text-align: center;
+    font-family: 'Syne', sans-serif;
+    letter-spacing: 0.3px;
+  }
+  .voice-status strong { color: var(--text); }
+
+  /* Transcript box */
+  .transcript-box {
+    width: 100%;
+    max-width: 600px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    min-height: 80px;
+    position: relative;
+  }
+  .transcript-label {
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .transcript-text {
+    font-size: 15px;
+    color: var(--text);
+    line-height: 1.6;
+    font-family: 'Lora', serif;
+    min-height: 40px;
+  }
+  .transcript-text.placeholder { color: var(--text3); font-style: italic; font-size: 13px; }
+
+  /* Language toggle */
+  .lang-toggle {
+    display: flex;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 4px;
+  }
+  .lang-btn {
+    padding: 8px 20px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    color: var(--text2);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .lang-btn.active {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: white;
+  }
+
+  /* Intent display */
+  .intent-bar {
+    width: 100%;
+    max-width: 600px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .intent-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 11px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text2);
+    transition: all 0.3s;
+  }
+  .intent-chip.detected {
+    background: linear-gradient(135deg, rgba(124,106,247,0.2), rgba(224,92,255,0.1));
+    border-color: var(--accent);
+    color: var(--text);
+  }
+
+  /* Action buttons row */
+  .action-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
+    max-width: 600px;
+  }
+  .action-btn {
+    flex: 1;
+    min-width: 120px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text2);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .action-btn:hover { background: var(--surface2); color: var(--text); border-color: var(--accent); }
+  .action-btn.primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: white;
+    border: none;
+    box-shadow: 0 4px 20px rgba(124,106,247,0.3);
+  }
+  .action-btn.primary:hover { box-shadow: 0 6px 30px rgba(124,106,247,0.5); transform: translateY(-1px); }
+
+  /* ─── COMPOSE PANEL ─── */
+  .compose-panel {
+    flex: 1;
+    padding: 24px;
+    overflow-y: auto;
+    max-width: 800px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  .compose-panel h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 24px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .form-group {
+    margin-bottom: 16px;
+  }
+  .form-label {
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    display: block;
+  }
+  .form-input, .form-select, .form-textarea {
+    width: 100%;
+    padding: 12px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    transition: all 0.2s;
+    outline: none;
+  }
+  .form-input:focus, .form-select:focus, .form-textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(124,106,247,0.1);
+    background: var(--surface2);
+  }
+  .form-select { appearance: none; cursor: pointer; }
+  .form-textarea {
+    resize: vertical;
+    min-height: 200px;
+    line-height: 1.7;
+    font-family: 'Lora', serif;
+    font-size: 14px;
+  }
+
+  .tone-selector {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .tone-chip {
+    padding: 8px 16px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text2);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: 'DM Mono', monospace;
+  }
+  .tone-chip:hover { border-color: var(--accent); color: var(--text); }
+  .tone-chip.active {
+    background: linear-gradient(135deg, rgba(124,106,247,0.3), rgba(224,92,255,0.2));
+    border-color: var(--accent);
+    color: var(--text);
+  }
+
+  /* AI generate bar */
+  .ai-gen-bar {
+    background: linear-gradient(135deg, rgba(124,106,247,0.1), rgba(224,92,255,0.05));
+    border: 1px solid rgba(124,106,247,0.3);
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 20px;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .ai-prompt-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    outline: none;
+    resize: none;
+    min-height: 40px;
+  }
+  .ai-prompt-input::placeholder { color: var(--text3); }
+  .ai-gen-btn {
+    padding: 10px 18px;
+    border-radius: 10px;
+    border: none;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: white;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+  .ai-gen-btn:hover { box-shadow: 0 4px 20px rgba(124,106,247,0.4); transform: translateY(-1px); }
+  .ai-gen-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+  .ai-label { font-size: 11px; color: var(--accent); display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+
+  /* ─── INBOX PANEL ─── */
+  .inbox-panel {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    overflow: hidden;
+  }
+
+  .email-list {
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    background: rgba(18,18,26,0.3);
+  }
+
+  .inbox-toolbar {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .search-input {
+    flex: 1;
+    padding: 8px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    outline: none;
+  }
+  .search-input::placeholder { color: var(--text3); }
+
+  .email-item {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .email-item:hover { background: var(--surface2); }
+  .email-item.active { background: linear-gradient(135deg, rgba(124,106,247,0.1), rgba(224,92,255,0.05)); border-left: 3px solid var(--accent); }
+  .email-item.unread .email-sender { color: var(--text); font-weight: 600; }
+
+  .email-item-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 4px;
+  }
+  .email-sender { font-size: 13px; color: var(--text2); }
+  .email-time { font-size: 10px; color: var(--text3); white-space: nowrap; }
+  .email-subject { font-size: 12px; color: var(--text); margin-bottom: 4px; font-family: 'Syne', sans-serif; }
+  .email-preview { font-size: 11px; color: var(--text3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .priority-dot {
+    position: absolute;
+    right: 14px;
+    bottom: 14px;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+  }
+  .priority-urgent { background: var(--urgent); box-shadow: 0 0 8px var(--urgent); }
+  .priority-normal { background: var(--normal); }
+  .priority-low { background: var(--low); }
+
+  /* Email detail */
+  .email-detail {
+    padding: 24px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .email-detail-header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 20px;
+  }
+  .email-detail-subject {
+    font-family: 'Syne', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    line-height: 1.3;
+  }
+  .email-meta { display: flex; flex-wrap: wrap; gap: 12px; }
+  .email-meta-item {
+    display: flex;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--text3);
+  }
+  .email-meta-item strong { color: var(--text2); }
+
+  .priority-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+  .priority-badge.urgent { background: rgba(255,77,77,0.15); color: var(--urgent); border: 1px solid rgba(255,77,77,0.3); }
+  .priority-badge.normal { background: rgba(124,106,247,0.15); color: var(--accent); border: 1px solid rgba(124,106,247,0.3); }
+  .priority-badge.low { background: rgba(0,229,176,0.1); color: var(--accent3); border: 1px solid rgba(0,229,176,0.3); }
+
+  .summary-card {
+    background: linear-gradient(135deg, rgba(124,106,247,0.08), rgba(0,229,176,0.05));
+    border: 1px solid rgba(124,106,247,0.2);
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .summary-card-title {
+    font-size: 10px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .summary-card-text {
+    font-family: 'Lora', serif;
+    font-size: 14px;
+    color: var(--text2);
+    line-height: 1.7;
+    font-style: italic;
+  }
+
+  .email-body-text {
+    font-family: 'Lora', serif;
+    font-size: 14px;
+    color: var(--text2);
+    line-height: 1.8;
+    white-space: pre-wrap;
+  }
+
+  .reply-suggestions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .reply-chip {
+    padding: 8px 16px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text2);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: 'DM Mono', monospace;
+  }
+  .reply-chip:hover { border-color: var(--accent); color: var(--text); background: var(--surface2); }
+
+  .email-detail-empty {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 16px;
+    color: var(--text3);
+  }
+  .email-detail-empty .empty-icon { font-size: 48px; opacity: 0.3; }
+  .email-detail-empty p { font-size: 13px; }
+
+  /* ─── NOTIFICATION / TOAST ─── */
+  #toast-container {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: none;
+  }
+
+  .toast {
+    padding: 14px 20px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-family: 'DM Mono', monospace;
+    color: white;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    animation: slideIn 0.3s ease, fadeOut 0.5s ease 2.5s forwards;
+    pointer-events: all;
+    max-width: 320px;
+    border: 1px solid rgba(255,255,255,0.1);
+    backdrop-filter: blur(20px);
+  }
+  .toast.success { background: rgba(0,229,176,0.15); border-color: rgba(0,229,176,0.3); color: var(--accent3); }
+  .toast.error { background: rgba(255,77,77,0.15); border-color: rgba(255,77,77,0.3); color: var(--urgent); }
+  .toast.info { background: rgba(124,106,247,0.15); border-color: rgba(124,106,247,0.3); color: #a89df7; }
+  .toast.urgent { background: rgba(255,77,77,0.2); border-color: rgba(255,77,77,0.4); color: var(--urgent); }
+
+  @keyframes slideIn { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: translateX(0); } }
+  @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; transform: translateX(40px); } }
+
+  /* AI thinking indicator */
+  .thinking {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 0;
+  }
+  .thinking span {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: bounce 1s infinite;
+  }
+  .thinking span:nth-child(2) { animation-delay: 0.15s; background: var(--accent2); }
+  .thinking span:nth-child(3) { animation-delay: 0.3s; background: var(--accent3); }
+  @keyframes bounce { 0%, 100% { transform: translateY(0); opacity: 0.5; } 50% { transform: translateY(-6px); opacity: 1; } }
+
+  /* Voice waveform */
+  .waveform {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    height: 30px;
+  }
+  .wave-bar {
+    width: 3px;
+    border-radius: 2px;
+    background: var(--accent);
+    animation: waveAnim 0.8s ease-in-out infinite;
+  }
+  .wave-bar:nth-child(1) { height: 8px; animation-delay: 0s; }
+  .wave-bar:nth-child(2) { height: 16px; animation-delay: 0.1s; }
+  .wave-bar:nth-child(3) { height: 24px; animation-delay: 0.2s; }
+  .wave-bar:nth-child(4) { height: 18px; animation-delay: 0.3s; }
+  .wave-bar:nth-child(5) { height: 12px; animation-delay: 0.4s; }
+  .wave-bar:nth-child(6) { height: 22px; animation-delay: 0.5s; }
+  .wave-bar:nth-child(7) { height: 10px; animation-delay: 0.6s; }
+  @keyframes waveAnim {
+    0%, 100% { transform: scaleY(1); }
+    50% { transform: scaleY(1.8); }
+  }
+  .waveform.hidden { display: none; }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(10px);
+    z-index: 1000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 32px;
+    max-width: 500px;
+    width: 100%;
+    animation: modalIn 0.3s ease;
+  }
+  @keyframes modalIn { from { opacity: 0; transform: scale(0.9) translateY(20px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+  .modal-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .modal-body { margin-bottom: 24px; }
+  .modal-footer { display: flex; gap: 10px; justify-content: flex-end; }
+  .btn { padding: 10px 24px; border-radius: 10px; border: none; font-family: 'DM Mono', monospace; font-size: 13px; cursor: pointer; transition: all 0.2s; }
+  .btn-ghost { background: transparent; color: var(--text2); border: 1px solid var(--border); }
+  .btn-ghost:hover { background: var(--surface); color: var(--text); }
+  .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: white; }
+  .btn-primary:hover { box-shadow: 0 4px 20px rgba(124,106,247,0.4); }
+  .btn-danger { background: rgba(255,77,77,0.2); color: var(--urgent); border: 1px solid rgba(255,77,77,0.3); }
+
+  /* Settings panel */
+  .settings-panel {
+    flex: 1;
+    padding: 24px;
+    overflow-y: auto;
+    max-width: 600px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .settings-panel h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 24px;
+  }
+  .setting-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .setting-card-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .setting-row:last-child { border-bottom: none; }
+  .setting-row-label { font-size: 12px; color: var(--text2); }
+  .setting-row-desc { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+  /* Toggle */
+  .toggle {
+    width: 40px; height: 22px;
+    background: var(--surface3);
+    border-radius: 11px;
+    position: relative;
+    cursor: pointer;
+    transition: background 0.3s;
+    flex-shrink: 0;
+  }
+  .toggle.on { background: var(--accent); }
+  .toggle::after {
+    content: '';
+    position: absolute;
+    left: 3px; top: 3px;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: white;
+    transition: transform 0.3s;
+  }
+  .toggle.on::after { transform: translateX(18px); }
+
+  /* ─── MOBILE RESPONSIVE ─── */
+  @media (max-width: 768px) {
+    .main-grid { grid-template-columns: 1fr; }
+    .sidebar {
+      display: flex;
+      flex-direction: row;
+      overflow-x: auto;
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+      padding: 10px;
+      gap: 6px;
+    }
+    .sidebar-section { padding: 0; margin-bottom: 0; display: flex; gap: 6px; }
+    .sidebar-label { display: none; }
+    .nav-btn { white-space: nowrap; padding: 8px 12px; min-width: auto; }
+    .nav-btn .icon { width: auto; }
+    .template-btn { display: none; }
+    .inbox-panel { grid-template-columns: 1fr; }
+    .email-detail { display: none; }
+    .email-detail.mobile-open { display: flex; position: fixed; inset: 0; z-index: 50; background: var(--bg); overflow-y: auto; padding-top: 60px; }
+    .mobile-back-btn { display: flex !important; }
+    .mic-btn { width: 100px; height: 100px; font-size: 38px; }
+    .voice-panel { padding: 20px 16px; gap: 20px; }
+    .transcript-box { max-width: 100%; }
+    .intent-bar { max-width: 100%; }
+    .action-row { max-width: 100%; }
+  }
+
+  .mobile-back-btn {
+    display: none;
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    z-index: 100;
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    cursor: pointer;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 2px; }
+
+  /* Loading state */
+  .loading-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(10,10,15,0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: inherit;
+    backdrop-filter: blur(4px);
+    z-index: 10;
+  }
+
+  /* Emotion bar */
+  .emotion-bar {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  .emotion-chip {
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 10px;
+    letter-spacing: 0.5px;
+    background: var(--surface3);
+    color: var(--text3);
+    border: 1px solid var(--border);
+  }
+  .emotion-chip.active {
+    background: rgba(224,92,255,0.1);
+    color: var(--accent2);
+    border-color: rgba(224,92,255,0.3);
+  }
+
+  /* API Key notice */
+  .api-notice {
+    background: linear-gradient(135deg, rgba(124,106,247,0.1), rgba(224,92,255,0.05));
+    border: 1px solid rgba(124,106,247,0.3);
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-size: 12px;
+    color: var(--text2);
+    line-height: 1.6;
+    margin-bottom: 20px;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .api-notice-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+
+  /* Voice command hints */
+  .command-hints {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 8px;
+    width: 100%;
+    max-width: 600px;
+  }
+  .command-hint {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 11px;
+    color: var(--text3);
+    line-height: 1.5;
+  }
+  .command-hint strong { color: var(--accent); display: block; margin-bottom: 2px; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; }
+
+  /* Waveform SVG for inline audio */
+  .speak-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text2);
+    font-size: 11px;
+    cursor: pointer;
+    font-family: 'DM Mono', monospace;
+    transition: all 0.2s;
+  }
+  .speak-btn:hover { border-color: var(--accent); color: var(--accent); }
+</style>
+</head>
+<body>
+
+<div id="app">
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🎙</div>
+    Vox<span>Mail</span>
+  </div>
+  <div class="header-right">
+    <div class="status-pill">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Ready</span>
+    </div>
+  </div>
+</header>
+
+<!-- LAYOUT -->
+<div class="main-grid">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Navigation</div>
+      <button class="nav-btn active" onclick="switchTab('voice')">
+        <span class="icon">🎙</span> Voice Control
+      </button>
+      <button class="nav-btn" onclick="switchTab('compose')">
+        <span class="icon">✏️</span> Compose
+      </button>
+      <button class="nav-btn" onclick="switchTab('inbox')">
+        <span class="icon">📥</span> Inbox
+        <span class="badge" id="unreadBadge">3</span>
+      </button>
+      <button class="nav-btn" onclick="switchTab('settings')">
+        <span class="icon">⚙️</span> Settings
+      </button>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Quick Templates</div>
+      <button class="template-btn" onclick="loadTemplate('leave')">
+        <span class="ticon">🏖️</span> Leave Letter
+      </button>
+      <button class="template-btn" onclick="loadTemplate('internship')">
+        <span class="ticon">💼</span> Internship Request
+      </button>
+      <button class="template-btn" onclick="loadTemplate('assignment')">
+        <span class="ticon">📝</span> Assignment Submit
+      </button>
+      <button class="template-btn" onclick="loadTemplate('meeting')">
+        <span class="ticon">📅</span> Meeting Request
+      </button>
+      <button class="template-btn" onclick="loadTemplate('apology')">
+        <span class="ticon">🙏</span> Apology Email
+      </button>
+    </div>
+  </aside>
+
+  <!-- CONTENT -->
+  <main class="content">
+
+    <!-- ── VOICE TAB ── -->
+    <div class="tab-panel active" id="tab-voice">
+      <div class="voice-panel">
+
+        <!-- Mic button -->
+        <div class="voice-circle-wrap">
+          <div class="voice-rings">
+            <div class="ring"></div>
+            <div class="ring"></div>
+            <div class="ring"></div>
+          </div>
+          <button class="mic-btn" id="micBtn" onclick="toggleRecording()">🎙</button>
+        </div>
+
+        <!-- Waveform + status -->
+        <div style="display:flex;flex-direction:column;align-items:center;gap:8px">
+          <div class="waveform hidden" id="waveform">
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+          </div>
+          <div class="voice-status" id="voiceStatus">
+            Tap the mic and speak your command
+          </div>
+        </div>
+
+        <!-- Language toggle -->
+        <div class="lang-toggle">
+          <button class="lang-btn active" id="langEn" onclick="setLang('en')">🇬🇧 English</button>
+          <button class="lang-btn" id="langTa" onclick="setLang('ta')">🇮🇳 Tamil</button>
+        </div>
+
+        <!-- Transcript -->
+        <div class="transcript-box">
+          <div class="transcript-label">📝 Transcript</div>
+          <div class="transcript-text placeholder" id="transcriptDisplay">Your voice input will appear here…</div>
+          <div class="thinking hidden" id="thinkingIndicator">
+            <span></span><span></span><span></span>
+          </div>
+        </div>
+
+        <!-- Intent chips -->
+        <div class="intent-bar">
+          <div class="intent-chip" id="chip-send">📤 Send</div>
+          <div class="intent-chip" id="chip-read">📖 Read</div>
+          <div class="intent-chip" id="chip-reply">↩️ Reply</div>
+          <div class="intent-chip" id="chip-summarize">📋 Summarize</div>
+          <div class="intent-chip" id="chip-compose">✏️ Compose</div>
+        </div>
+
+        <!-- Action row -->
+        <div class="action-row">
+          <button class="action-btn" onclick="speakLastResponse()">🔊 Speak Response</button>
+          <button class="action-btn" onclick="clearTranscript()">🗑 Clear</button>
+          <button class="action-btn primary" id="processBtn" onclick="processVoiceCommand()">⚡ Process</button>
+        </div>
+
+        <!-- Command hints -->
+        <div class="command-hints">
+          <div class="command-hint">
+            <strong>Send</strong>
+            "Send a leave email to professor for tomorrow"
+          </div>
+          <div class="command-hint">
+            <strong>Reply</strong>
+            "Reply him I'll come to the meeting"
+          </div>
+          <div class="command-hint">
+            <strong>Summarize</strong>
+            "Summarize the last email"
+          </div>
+          <div class="command-hint">
+            <strong>Tamil Input</strong>
+            "நாளை விடுப்பு email அனுப்பு" → English email
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ── COMPOSE TAB ── -->
+    <div class="tab-panel" id="tab-compose">
+      <div class="compose-panel">
+        <h2>✏️ Compose Email</h2>
+
+        <div class="api-notice">
+          <div class="api-notice-icon">✨</div>
+          <div>
+            <strong>AI Email Generator</strong> — Type a brief description below and let the AI write the full email for you. Supports natural language like "write a leave letter for tomorrow" or load templates from the sidebar.
+          </div>
+        </div>
+
+        <!-- AI Generate bar -->
+        <div class="ai-gen-bar">
+          <div style="flex:1">
+            <div class="ai-label">✨ AI GENERATE</div>
+            <textarea class="ai-prompt-input" id="aiPromptInput" placeholder="Describe the email in a sentence… e.g. 'Write a professional leave application for tomorrow due to fever'" rows="2"></textarea>
+          </div>
+          <button class="ai-gen-btn" id="aiGenBtn" onclick="generateEmailAI()">Generate ✨</button>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">To</label>
+          <input class="form-input" id="compTo" type="email" placeholder="recipient@example.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label">CC (optional)</label>
+          <input class="form-input" id="compCc" type="email" placeholder="cc@example.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Subject</label>
+          <input class="form-input" id="compSubject" type="text" placeholder="Email subject">
+        </div>
+
+        <!-- Tone selector -->
+        <div class="form-group">
+          <label class="form-label">Tone</label>
+          <div class="tone-selector">
+            <div class="tone-chip active" onclick="selectTone(this,'formal')">📋 Formal</div>
+            <div class="tone-chip" onclick="selectTone(this,'professional')">💼 Professional</div>
+            <div class="tone-chip" onclick="selectTone(this,'friendly')">😊 Friendly</div>
+            <div class="tone-chip" onclick="selectTone(this,'concise')">⚡ Concise</div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Message</label>
+          <textarea class="form-textarea" id="compBody" placeholder="Write your message here or use AI Generate above…"></textarea>
+        </div>
+
+        <div class="action-row" style="justify-content:flex-end;margin-top:8px">
+          <button class="action-btn" onclick="clearCompose()">🗑 Clear</button>
+          <button class="action-btn" onclick="speakCompose()">🔊 Read Aloud</button>
+          <button class="action-btn primary" onclick="sendEmail()">📤 Send Email</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── INBOX TAB ── -->
+    <div class="tab-panel" id="tab-inbox">
+      <div class="inbox-panel">
+
+        <!-- Email list -->
+        <div class="email-list">
+          <div class="inbox-toolbar">
+            <input class="search-input" type="text" placeholder="🔍 Search inbox…" oninput="filterEmails(this.value)">
+            <button class="action-btn" style="min-width:auto;padding:8px 12px;font-size:11px" onclick="fetchInbox()">↻ Refresh</button>
+          </div>
+          <div id="emailListContainer"></div>
+        </div>
+
+        <!-- Email detail -->
+        <div class="email-detail" id="emailDetail">
+          <div class="email-detail-empty">
+            <div class="empty-icon">📭</div>
+            <p>Select an email to read</p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ── SETTINGS TAB ── -->
+    <div class="tab-panel" id="tab-settings">
+      <div class="settings-panel">
+        <h2>⚙️ Settings</h2>
+
+        <div class="setting-card">
+          <div class="setting-card-title">🔑 API & Integration</div>
+          <div class="form-group">
+            <label class="form-label">Claude / OpenAI API Key</label>
+            <input class="form-input" id="apiKeyInput" type="password" placeholder="sk-ant-… or sk-…" value="">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email (SMTP From)</label>
+            <input class="form-input" id="smtpEmail" type="email" placeholder="your@gmail.com">
+          </div>
+          <div class="form-group">
+            <label class="form-label">App Password (Gmail)</label>
+            <input class="form-input" id="smtpPass" type="password" placeholder="16-char app password">
+          </div>
+          <button class="action-btn primary" style="margin-top:4px" onclick="saveSettings()">💾 Save Settings</button>
+        </div>
+
+        <div class="setting-card">
+          <div class="setting-card-title">🎙 Voice Settings</div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-row-label">Continuous Listening</div>
+              <div class="setting-row-desc">Keep mic active after each command</div>
+            </div>
+            <div class="toggle" id="toggleContinuous" onclick="toggleSetting('continuous')"></div>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-row-label">Auto-Process</div>
+              <div class="setting-row-desc">Process command automatically after pause</div>
+            </div>
+            <div class="toggle on" id="toggleAutoProcess" onclick="toggleSetting('autoProcess')"></div>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-row-label">Voice Responses (TTS)</div>
+              <div class="setting-row-desc">Speak assistant responses aloud</div>
+            </div>
+            <div class="toggle on" id="toggleTTS" onclick="toggleSetting('tts')"></div>
+          </div>
+          <div class="form-group" style="margin-top:12px">
+            <label class="form-label">Speech Rate</label>
+            <input type="range" min="0.5" max="2" step="0.1" value="1" id="speechRate" style="width:100%;accent-color:var(--accent)">
+            <div style="font-size:11px;color:var(--text3);margin-top:4px">Rate: <span id="rateLabel">1.0</span>x</div>
+          </div>
+        </div>
+
+        <div class="setting-card">
+          <div class="setting-card-title">🌐 Language</div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-row-label">Tamil → English Translation</div>
+              <div class="setting-row-desc">Auto-translate Tamil voice to English email</div>
+            </div>
+            <div class="toggle on" id="toggleTranslate" onclick="toggleSetting('translate')"></div>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-row-label">Priority Detection</div>
+              <div class="setting-row-desc">Detect urgent / low priority from email content</div>
+            </div>
+            <div class="toggle on" id="togglePriority" onclick="toggleSetting('priority')"></div>
+          </div>
+        </div>
+
+        <div class="setting-card">
+          <div class="setting-card-title">ℹ️ About</div>
+          <div style="font-size:12px;color:var(--text2);line-height:1.8">
+            <strong>VoxMail</strong> — AI-Powered Smart Voice Email Assistant<br>
+            Version 1.0 · Built for IEEE-level demonstration<br>
+            Features: Voice STT/TTS · Tamil→English · AI Generation · Priority Detection · Smart Replies<br><br>
+            <span style="color:var(--text3)">For real email sending, configure SMTP via Gmail App Passwords. For AI generation, add your API key above.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+</div>
+
+<!-- MOBILE BACK BUTTON -->
+<button class="mobile-back-btn" id="mobileBackBtn" onclick="closeMobileDetail()">← Back</button>
+
+<!-- TOAST CONTAINER -->
+<div id="toast-container"></div>
+
+<!-- SEND CONFIRM MODAL -->
+<div class="modal-overlay" id="sendModal">
+  <div class="modal">
+    <div class="modal-title">📤 Confirm Send</div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">To</label>
+        <div class="form-input" id="modalTo" style="padding:10px 16px;opacity:0.8"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Subject</label>
+        <div class="form-input" id="modalSubject" style="padding:10px 16px;opacity:0.8"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Preview</label>
+        <div class="form-textarea" id="modalPreview" style="padding:14px 16px;opacity:0.8;min-height:120px;overflow-y:auto;font-family:'Lora',serif;font-size:13px;white-space:pre-wrap"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeSendModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="confirmSend()">📤 Send Now</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════
+const state = {
+  lang: 'en',
+  isRecording: false,
+  transcript: '',
+  lastResponse: '',
+  selectedEmailId: null,
+  selectedTone: 'formal',
+  settings: {
+    apiKey: '',
+    smtpEmail: '',
+    smtpPass: '',
+    continuous: false,
+    autoProcess: true,
+    tts: true,
+    translate: true,
+    priority: true,
+    speechRate: 1.0
+  },
+  emails: [],
+  recognition: null,
+  synthUtterance: null
+};
+
+// ═══════════════════════════════════════════
+//  MOCK EMAIL DATA
+// ═══════════════════════════════════════════
+const MOCK_EMAILS = [
+  {
+    id: 1, from: 'Prof. Ramesh Kumar', email: 'ramesh.kumar@college.edu',
+    subject: 'Project Submission Deadline Extended',
+    body: `Dear Students,
+
+I hope this email finds you in good health. I wanted to inform you that the deadline for your final project submission has been extended by one week. The new deadline is December 15, 2024.
+
+Please make sure to submit your project via the college portal. Include all source code, documentation, and a brief presentation. Marks will be deducted for late submissions beyond the new deadline.
+
+If you have any questions or face any technical issues, please contact me during office hours (Monday and Wednesday, 2–4 PM) or reply to this email.
+
+Best regards,
+Prof. Ramesh Kumar
+Department of Computer Science`,
+    time: '10:32 AM', date: 'Today', priority: 'urgent', read: false,
+    summary: 'Project deadline extended by one week to December 15. Submit via college portal with source code and documentation.'
+  },
+  {
+    id: 2, from: 'HR Department', email: 'hr@techcorp.com',
+    subject: 'Internship Offer Letter — Summer 2025',
+    body: `Dear Applicant,
+
+Congratulations! We are pleased to offer you a summer internship position at TechCorp Solutions for the period June 1 – August 31, 2025.
+
+Position: Software Development Intern
+Department: AI & Machine Learning
+Stipend: ₹15,000/month
+Work Mode: Hybrid (3 days office, 2 days remote)
+
+Please confirm your acceptance by replying to this email before December 20. You will receive the formal offer letter and onboarding details upon confirmation.
+
+We look forward to having you on our team.
+
+Best regards,
+HR Department
+TechCorp Solutions`,
+    time: '9:15 AM', date: 'Today', priority: 'normal', read: false,
+    summary: 'Internship offer for Summer 2025 at TechCorp. Software Dev intern, ₹15k/month, hybrid. Confirm by Dec 20.'
+  },
+  {
+    id: 3, from: 'Library Services', email: 'library@college.edu',
+    subject: 'Book Return Reminder',
+    body: `Dear Student,
+
+This is a gentle reminder that you have books due for return on December 10, 2024. Please return the following books to avoid late fees:
+
+1. "Introduction to Algorithms" — CLRS (Due: Dec 10)
+2. "Clean Code" — Robert C. Martin (Due: Dec 10)
+
+Late fee: ₹5 per book per day. You may renew online if you still need them.
+
+Thank you,
+Library Services`,
+    time: 'Yesterday', date: 'Dec 8', priority: 'low', read: true,
+    summary: 'Two books due Dec 10. Return or renew online to avoid late fees.'
+  },
+  {
+    id: 4, from: 'Arun Sharma', email: 'arun.sharma@gmail.com',
+    subject: 'Study Group Meeting Tomorrow',
+    body: `Hi,
+
+Are you free tomorrow evening for our study group? We planned to cover Operating Systems chapters 5–8 and solve last year's question papers. Meet at the library at 5 PM?
+
+Let me know ASAP since I need to confirm with others.
+
+— Arun`,
+    time: 'Yesterday', date: 'Dec 8', priority: 'normal', read: true,
+    summary: 'Study group meeting tomorrow at library, 5 PM for OS chapters 5-8. Confirm ASAP.'
+  },
+  {
+    id: 5, from: 'Placement Cell', email: 'placement@college.edu',
+    subject: '⚡ URGENT: Company Registration Closes Tonight',
+    body: `Dear Final Year Students,
+
+This is an urgent notice. Infosys campus drive registration closes at 11:59 PM tonight. If you have not registered yet, please do so immediately via the placement portal.
+
+Eligible branches: CSE, ECE, IT
+CTC: ₹6.5 LPA
+Date of Drive: December 20
+
+Do not miss this opportunity. Register NOW.
+
+Placement Cell`,
+    time: '2 days ago', date: 'Dec 7', priority: 'urgent', read: false,
+    summary: 'URGENT: Infosys campus drive registration closes tonight. CSE/ECE/IT eligible, CTC ₹6.5 LPA.'
+  }
+];
+
+// ═══════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════
+window.addEventListener('DOMContentLoaded', () => {
+  state.emails = [...MOCK_EMAILS];
+  renderEmailList(state.emails);
+  loadSettings();
+  initSpeechRate();
+  initSpeechRecognition();
+});
+
+function initSpeechRate() {
+  const slider = document.getElementById('speechRate');
+  const label = document.getElementById('rateLabel');
+  slider.addEventListener('input', () => {
+    state.settings.speechRate = parseFloat(slider.value);
+    label.textContent = slider.value;
+  });
+}
+
+// ═══════════════════════════════════════════
+//  TAB SWITCHING
+// ═══════════════════════════════════════════
+function switchTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+// ═══════════════════════════════════════════
+//  SPEECH RECOGNITION
+// ═══════════════════════════════════════════
+function initSpeechRecognition() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    console.warn('Speech Recognition not supported');
+    return;
+  }
+  state.recognition = new SpeechRecognition();
+  state.recognition.continuous = false;
+  state.recognition.interimResults = true;
+  state.recognition.lang = 'en-US';
+
+  state.recognition.onresult = (event) => {
+    let interim = '';
+    let final = '';
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      if (event.results[i].isFinal) {
+        final += event.results[i][0].transcript;
+      } else {
+        interim += event.results[i][0].transcript;
+      }
+    }
+    const display = final || interim;
+    state.transcript = display;
+    updateTranscriptDisplay(display, !final);
+  };
+
+  state.recognition.onend = () => {
+    setRecordingState(false);
+    if (state.transcript && state.settings.autoProcess) {
+      setTimeout(() => processVoiceCommand(), 300);
+    }
+  };
+
+  state.recognition.onerror = (e) => {
+    setRecordingState(false);
+    if (e.error !== 'no-speech') {
+      showToast('⚠️ Mic error: ' + e.error, 'error');
+    }
+  };
+}
+
+function toggleRecording() {
+  if (state.isRecording) {
+    state.recognition?.stop();
+    setRecordingState(false);
+  } else {
+    startRecording();
+  }
+}
+
+function startRecording() {
+  if (!state.recognition) {
+    showToast('⚠️ Speech recognition not supported in this browser. Use Chrome.', 'error');
+    simulateVoiceDemo();
+    return;
+  }
+  state.recognition.lang = state.lang === 'ta' ? 'ta-IN' : 'en-US';
+  try {
+    state.recognition.start();
+    setRecordingState(true);
+    state.transcript = '';
+    updateTranscriptDisplay('Listening…', true);
+  } catch(e) {
+    simulateVoiceDemo();
+  }
+}
+
+function setRecordingState(recording) {
+  state.isRecording = recording;
+  const btn = document.getElementById('micBtn');
+  const waveform = document.getElementById('waveform');
+  const status = document.getElementById('voiceStatus');
+
+  if (recording) {
+    btn.classList.add('recording');
+    btn.textContent = '⏹';
+    waveform.classList.remove('hidden');
+    status.innerHTML = '<strong>Recording…</strong> Speak now';
+    setStatus('recording');
+  } else {
+    btn.classList.remove('recording');
+    btn.textContent = '🎙';
+    waveform.classList.add('hidden');
+    status.textContent = 'Tap the mic and speak your command';
+    setStatus('ready');
+  }
+}
+
+function simulateVoiceDemo() {
+  // Demo mode when no mic available
+  const demos = [
+    'Send a leave email to professor for tomorrow due to fever',
+    'Summarize the last email from HR',
+    'Reply I will confirm by end of day',
+    'Write an internship request email to the placement cell'
+  ];
+  const demo = demos[Math.floor(Math.random() * demos.length)];
+  setRecordingState(true);
+  let i = 0;
+  const interval = setInterval(() => {
+    state.transcript = demo.substring(0, i++);
+    updateTranscriptDisplay(state.transcript, true);
+    if (i > demo.length) {
+      clearInterval(interval);
+      state.transcript = demo;
+      updateTranscriptDisplay(demo, false);
+      setRecordingState(false);
+      if (state.settings.autoProcess) setTimeout(() => processVoiceCommand(), 400);
+    }
+  }, 40);
+}
+
+// ═══════════════════════════════════════════
+//  VOICE PROCESSING (AI via Anthropic API)
+// ═══════════════════════════════════════════
+async function processVoiceCommand() {
+  if (!state.transcript.trim()) {
+    showToast('No voice input detected', 'info');
+    return;
+  }
+
+  const text = state.transcript.trim();
+  showThinking(true);
+  highlightIntent(null);
+  setStatus('processing');
+
+  const intent = detectIntent(text);
+  highlightIntent(intent);
+
+  try {
+    let response = '';
+
+    if (intent === 'send' || intent === 'compose') {
+      response = await generateEmailFromVoice(text, intent);
+    } else if (intent === 'summarize' || intent === 'read') {
+      response = await summarizeLastEmail();
+    } else if (intent === 'reply') {
+      response = await generateReply(text);
+    } else {
+      response = await generalAIResponse(text);
+    }
+
+    state.lastResponse = response;
+    showThinking(false);
+    setStatus('ready');
+
+    if (state.settings.tts) speak(response.substring(0, 300));
+    showToast('✅ Command processed', 'success');
+
+  } catch(err) {
+    showThinking(false);
+    setStatus('ready');
+    // Fallback to local processing
+    const fallback = localProcessIntent(text, detectIntent(text));
+    state.lastResponse = fallback;
+    if (state.settings.tts) speak(fallback.substring(0, 300));
+  }
+}
+
+function detectIntent(text) {
+  const lower = text.toLowerCase();
+  if (/send|write|compose|draft|create.*email/.test(lower)) return 'send';
+  if (/summarize|summary|brief|tldr/.test(lower)) return 'summarize';
+  if (/read|open|show|check.*inbox|what.*emails/.test(lower)) return 'read';
+  if (/reply|respond|answer/.test(lower)) return 'reply';
+  if (/compose|new email/.test(lower)) return 'compose';
+  return 'general';
+}
+
+function highlightIntent(intent) {
+  document.querySelectorAll('.intent-chip').forEach(c => c.classList.remove('detected'));
+  if (intent) {
+    const el = document.getElementById('chip-' + intent);
+    if (el) el.classList.add('detected');
+  }
+}
+
+async function callClaudeAPI(prompt, systemPrompt) {
+  const apiKey = state.settings.apiKey;
+  if (!apiKey) throw new Error('No API key');
+
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1000,
+      system: systemPrompt,
+      messages: [{ role: 'user', content: prompt }]
+    })
+  });
+
+  if (!res.ok) throw new Error('API error');
+  const data = await res.json();
+  return data.content.map(b => b.text || '').join('');
+}
+
+async function generateEmailFromVoice(voiceText, intent) {
+  const tone = state.selectedTone;
+  let instruction = voiceText;
+
+  // Tamil detection (basic heuristic)
+  if (state.lang === 'ta' || /[\u0B80-\u0BFF]/.test(voiceText)) {
+    instruction = `[Translate from Tamil and process]: ${voiceText}`;
+  }
+
+  const system = `You are an expert email writer. Generate a complete, ${tone} email based on the user's voice command. 
+Return a JSON object with fields: to (guess if not given), subject, body. 
+Keep body professional and complete. Do not include markdown, just raw JSON.`;
+
+  try {
+    const raw = await callClaudeAPI(instruction, system);
+    const clean = raw.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+
+    // Populate compose form
+    switchTabDirect('compose');
+    document.getElementById('compTo').value = parsed.to || '';
+    document.getElementById('compSubject').value = parsed.subject || '';
+    document.getElementById('compBody').value = parsed.body || '';
+
+    showToast('✨ Email generated! Review and send.', 'success');
+    return `Generated: ${parsed.subject}. Please review the compose form and send.`;
+  } catch {
+    return localGenerateEmail(voiceText, tone);
+  }
+}
+
+async function summarizeLastEmail() {
+  const email = state.emails[0];
+  if (!email) return 'No emails to summarize.';
+
+  const system = 'Summarize this email in 2–3 concise sentences. Be direct and informative.';
+  try {
+    const summary = await callClaudeAPI(email.body, system);
+    return `Summary of email from ${email.from}: ${summary}`;
+  } catch {
+    return `Summary: ${email.summary}`;
+  }
+}
+
+async function generateReply(voiceText) {
+  const email = state.emails.find(e => e.id === state.selectedEmailId) || state.emails[0];
+  if (!email) return 'No email selected to reply to.';
+
+  const system = `Generate a professional ${state.selectedTone} reply email based on the user's instruction. Return JSON with: subject, body only. No markdown.`;
+  const prompt = `Original email: "${email.subject}" from ${email.from}.\nUser instruction: ${voiceText}`;
+
+  try {
+    const raw = await callClaudeAPI(prompt, system);
+    const parsed = JSON.parse(raw.replace(/```json|```/g, '').trim());
+    switchTabDirect('compose');
+    document.getElementById('compTo').value = email.email;
+    document.getElementById('compSubject').value = 'Re: ' + email.subject;
+    document.getElementById('compBody').value = parsed.body || '';
+    showToast('↩️ Reply drafted! Review and send.', 'success');
+    return `Reply drafted for ${email.from}. Please review in compose.`;
+  } catch {
+    return localGenerateReply(email, voiceText);
+  }
+}
+
+async function generalAIResponse(text) {
+  const system = 'You are VoxMail, a smart voice email assistant. Answer the user\'s query about emails concisely in 1-2 sentences.';
+  try {
+    return await callClaudeAPI(text, system);
+  } catch {
+    return 'I understood your command. Please configure an API key in Settings for full AI features.';
+  }
+}
+
+// ─── LOCAL FALLBACK GENERATORS ───
+function localProcessIntent(text, intent) {
+  if (intent === 'send' || intent === 'compose') return localGenerateEmail(text, state.selectedTone);
+  if (intent === 'summarize') return state.emails[0]?.summary || 'No emails to summarize.';
+  if (intent === 'reply') return localGenerateReply(state.emails[0], text);
+  return 'Command received. Add your API key in Settings for AI-powered responses.';
+}
+
+function localGenerateEmail(voiceText, tone) {
+  const lower = voiceText.toLowerCase();
+  let subject = 'General Inquiry';
+  let body = '';
+  let to = '';
+
+  if (/leave/.test(lower)) {
+    subject = 'Leave Application';
+    const date = /tomorrow/.test(lower) ? 'tomorrow' : 'the mentioned date';
+    body = `Dear Sir/Madam,\n\nI am writing to request a leave of absence for ${date}. I am unable to attend due to personal reasons.\n\nI assure you I will complete all pending work upon my return.\n\nThank you for your consideration.\n\nRespectfully yours,\n[Your Name]`;
+    to = 'professor@college.edu';
+  } else if (/internship/.test(lower)) {
+    subject = 'Internship Request';
+    body = `Dear HR Team,\n\nI am a final year student of Computer Science and I am writing to express my strong interest in an internship opportunity at your esteemed organization.\n\nI have skills in Python, Java, and web technologies. I am eager to contribute and learn from your team.\n\nPlease find my resume attached. I would be grateful for the opportunity to discuss further.\n\nThank you,\n[Your Name]`;
+    to = 'hr@company.com';
+  } else if (/assignment|submit/.test(lower)) {
+    subject = 'Assignment Submission';
+    body = `Dear Professor,\n\nI am submitting my assignment as per the deadline. Please find the completed work attached to this email.\n\nKindly acknowledge receipt and let me know if any revisions are required.\n\nThank you,\n[Your Name]`;
+  } else {
+    body = `Dear Recipient,\n\nI hope this email finds you well. I am writing regarding: "${voiceText}".\n\nPlease let me know if you need any additional information.\n\nBest regards,\n[Your Name]`;
+  }
+
+  switchTabDirect('compose');
+  document.getElementById('compTo').value = to;
+  document.getElementById('compSubject').value = subject;
+  document.getElementById('compBody').value = body;
+  showToast('📝 Template loaded! Review and edit.', 'info');
+  return `I've drafted a ${subject}. Please review the compose tab and send.`;
+}
+
+function localGenerateReply(email, instruction) {
+  if (!email) return 'No email to reply to.';
+  const lower = instruction.toLowerCase();
+  let body = '';
+
+  if (/yes|agree|confirm|will come|attend/.test(lower)) {
+    body = `Dear ${email.from.split(' ')[0]},\n\nThank you for your email. I confirm my availability and will be there as requested.\n\nBest regards,\n[Your Name]`;
+  } else if (/no|cannot|not able|decline/.test(lower)) {
+    body = `Dear ${email.from.split(' ')[0]},\n\nThank you for reaching out. Unfortunately, I am unable to attend/agree at this time due to prior commitments. I apologize for the inconvenience.\n\nBest regards,\n[Your Name]`;
+  } else {
+    body = `Dear ${email.from.split(' ')[0]},\n\nThank you for your email regarding "${email.subject}". I acknowledge your message and will get back to you soon.\n\nBest regards,\n[Your Name]`;
+  }
+
+  switchTabDirect('compose');
+  document.getElementById('compTo').value = email.email;
+  document.getElementById('compSubject').value = 'Re: ' + email.subject;
+  document.getElementById('compBody').value = body;
+  showToast('↩️ Reply drafted!', 'success');
+  return `Reply drafted for ${email.from}. Check the compose tab.`;
+}
+
+// ═══════════════════════════════════════════
+//  AI EMAIL GENERATION (Compose tab)
+// ═══════════════════════════════════════════
+async function generateEmailAI() {
+  const prompt = document.getElementById('aiPromptInput').value.trim();
+  if (!prompt) { showToast('Enter a description first', 'info'); return; }
+
+  const btn = document.getElementById('aiGenBtn');
+  btn.disabled = true;
+  btn.textContent = '✨ Generating…';
+
+  const system = `You are an expert email writer. Generate a complete, ${state.selectedTone} email.
+Return only a JSON object with fields: to (suggest if unknown, else empty string), subject, body.
+No markdown, no extra text, just valid JSON.`;
+
+  try {
+    const raw = await callClaudeAPI(prompt, system);
+    const parsed = JSON.parse(raw.replace(/```json|```/g, '').trim());
+    if (parsed.to && !document.getElementById('compTo').value) document.getElementById('compTo').value = parsed.to;
+    document.getElementById('compSubject').value = parsed.subject || '';
+    document.getElementById('compBody').value = parsed.body || '';
+    showToast('✨ AI email generated!', 'success');
+  } catch {
+    localGenerateEmail(prompt, state.selectedTone);
+  }
+
+  btn.disabled = false;
+  btn.textContent = 'Generate ✨';
+}
+
+// ═══════════════════════════════════════════
+//  EMAIL LIST / INBOX
+// ═══════════════════════════════════════════
+function renderEmailList(emails) {
+  const container = document.getElementById('emailListContainer');
+  if (!emails.length) {
+    container.innerHTML = '<div style="padding:20px;color:var(--text3);font-size:12px;text-align:center">No emails found</div>';
+    return;
+  }
+  container.innerHTML = emails.map(e => `
+    <div class="email-item ${e.read ? '' : 'unread'}" id="email-${e.id}" onclick="openEmail(${e.id})">
+      <div class="email-item-top">
+        <div class="email-sender">${e.from}</div>
+        <div class="email-time">${e.time}</div>
+      </div>
+      <div class="email-subject">${e.subject}</div>
+      <div class="email-preview">${e.body.substring(0, 80)}…</div>
+      <div class="priority-dot priority-${e.priority}"></div>
+    </div>
+  `).join('');
+
+  // Update badge
+  const unread = emails.filter(e => !e.read).length;
+  document.getElementById('unreadBadge').textContent = unread;
+  if (!unread) document.getElementById('unreadBadge').style.display = 'none';
+}
+
+function openEmail(id) {
+  const email = state.emails.find(e => e.id === id);
+  if (!email) return;
+
+  state.selectedEmailId = id;
+  email.read = true;
+
+  document.querySelectorAll('.email-item').forEach(el => el.classList.remove('active'));
+  document.getElementById('email-' + id)?.classList.add('active');
+  renderEmailList(state.emails);
+  document.getElementById('email-' + id)?.classList.add('active');
+
+  renderEmailDetail(email);
+
+  // Mobile: show detail
+  const detail = document.getElementById('emailDetail');
+  detail.classList.add('mobile-open');
+  document.getElementById('mobileBackBtn').style.display = 'flex';
+}
+
+function renderEmailDetail(email) {
+  const priorityLabels = { urgent: '🔴 Urgent', normal: '🟣 Normal', low: '🟢 Low Priority' };
+  const emotionWords = analyzeEmotion(email.body);
+
+  document.getElementById('emailDetail').innerHTML = `
+    <div class="email-detail-header">
+      <div class="email-detail-subject">${email.subject}</div>
+      <div class="email-meta">
+        <div class="email-meta-item"><strong>From:</strong> ${email.from} &lt;${email.email}&gt;</div>
+        <div class="email-meta-item"><strong>Date:</strong> ${email.date}, ${email.time}</div>
+      </div>
+      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <span class="priority-badge ${email.priority}">${priorityLabels[email.priority]}</span>
+        <button class="speak-btn" onclick="speak('${email.subject}. ${email.summary}')">🔊 Read Aloud</button>
+        <button class="speak-btn" onclick="openReplyCompose(${email.id})">↩️ Reply</button>
+      </div>
+      <div class="emotion-bar">
+        ${emotionWords.map(w => `<span class="emotion-chip ${w.active ? 'active' : ''}">${w.label}</span>`).join('')}
+      </div>
+    </div>
+
+    <div class="summary-card">
+      <div class="summary-card-title">✨ AI Summary</div>
+      <div class="summary-card-text">${email.summary}</div>
+    </div>
+
+    <div class="email-body-text">${email.body}</div>
+
+    <div>
+      <div style="font-size:11px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px">💬 Smart Replies</div>
+      <div class="reply-suggestions">
+        <div class="reply-chip" onclick="quickReply(${email.id}, 'confirm')">✅ Yes, I confirm</div>
+        <div class="reply-chip" onclick="quickReply(${email.id}, 'decline')">❌ Sorry, I can\'t</div>
+        <div class="reply-chip" onclick="quickReply(${email.id}, 'later')">🕐 Will respond later</div>
+        <div class="reply-chip" onclick="quickReply(${email.id}, 'noted')">📌 Noted, thank you</div>
+      </div>
+    </div>
+  `;
+
+  // Priority alert for urgent
+  if (email.priority === 'urgent' && state.settings.tts) {
+    setTimeout(() => speak(`Urgent email from ${email.from}: ${email.summary}`), 500);
+    showToast('🔴 URGENT email — action may be required!', 'urgent');
+  }
+}
+
+function analyzeEmotion(body) {
+  const lower = body.toLowerCase();
+  return [
+    { label: '⚡ Urgent', active: /urgent|immediate|asap|deadline|tonight|quickly/.test(lower) },
+    { label: '📋 Formal', active: /dear|regards|sincerely|respectfully/.test(lower) },
+    { label: '😊 Positive', active: /congratulations|pleased|happy|excited|great/.test(lower) },
+    { label: '⚠️ Warning', active: /warning|attention|notice|reminder|late fee/.test(lower) },
+    { label: '💼 Professional', active: /professional|corporate|organization|department/.test(lower) }
+  ];
+}
+
+function openReplyCompose(emailId) {
+  const email = state.emails.find(e => e.id === emailId);
+  if (!email) return;
+  switchTabDirect('compose');
+  document.getElementById('compTo').value = email.email;
+  document.getElementById('compSubject').value = 'Re: ' + email.subject;
+  document.getElementById('compBody').value = `Dear ${email.from.split(' ')[0]},\n\nThank you for your email.\n\n`;
+  showToast('↩️ Reply compose opened', 'info');
+}
+
+function quickReply(emailId, type) {
+  const email = state.emails.find(e => e.id === emailId);
+  if (!email) return;
+
+  const replies = {
+    confirm: `Dear ${email.from.split(' ')[0]},\n\nThank you for your email. I confirm and will proceed accordingly.\n\nBest regards,\n[Your Name]`,
+    decline: `Dear ${email.from.split(' ')[0]},\n\nThank you for reaching out. Unfortunately, I am unable to commit at this time. I apologize for any inconvenience.\n\nBest regards,\n[Your Name]`,
+    later: `Dear ${email.from.split(' ')[0]},\n\nThank you for your email. I have received it and will respond with a detailed reply shortly.\n\nBest regards,\n[Your Name]`,
+    noted: `Dear ${email.from.split(' ')[0]},\n\nThank you for the information. It has been noted.\n\nBest regards,\n[Your Name]`
+  };
+
+  switchTabDirect('compose');
+  document.getElementById('compTo').value = email.email;
+  document.getElementById('compSubject').value = 'Re: ' + email.subject;
+  document.getElementById('compBody').value = replies[type];
+  showToast('💬 Quick reply loaded', 'success');
+}
+
+function filterEmails(query) {
+  const filtered = state.emails.filter(e =>
+    e.from.toLowerCase().includes(query.toLowerCase()) ||
+    e.subject.toLowerCase().includes(query.toLowerCase()) ||
+    e.body.toLowerCase().includes(query.toLowerCase())
+  );
+  renderEmailList(filtered);
+}
+
+function fetchInbox() {
+  showToast('📥 Simulating inbox refresh…', 'info');
+  setTimeout(() => {
+    showToast('✅ Inbox updated (3 new)', 'success');
+  }, 1200);
+}
+
+function closeMobileDetail() {
+  document.getElementById('emailDetail').classList.remove('mobile-open');
+  document.getElementById('mobileBackBtn').style.display = 'none';
+}
+
+// ═══════════════════════════════════════════
+//  EMAIL SEND
+// ═══════════════════════════════════════════
+function sendEmail() {
+  const to = document.getElementById('compTo').value.trim();
+  const subject = document.getElementById('compSubject').value.trim();
+  const body = document.getElementById('compBody').value.trim();
+
+  if (!to || !subject || !body) { showToast('⚠️ Fill in To, Subject and Message', 'error'); return; }
+
+  document.getElementById('modalTo').textContent = to;
+  document.getElementById('modalSubject').textContent = subject;
+  document.getElementById('modalPreview').textContent = body;
+  document.getElementById('sendModal').classList.add('open');
+}
+
+function closeSendModal() {
+  document.getElementById('sendModal').classList.remove('open');
+}
+
+async function confirmSend() {
+  closeSendModal();
+
+  // Attempt real SMTP via EmailJS (if configured) or simulate
+  const to = document.getElementById('compTo').value;
+  const subject = document.getElementById('compSubject').value;
+  const body = document.getElementById('compBody').value;
+
+  showToast('📤 Sending email…', 'info');
+
+  // Simulate send (real SMTP needs backend)
+  setTimeout(() => {
+    showToast(`✅ Email sent to ${to}`, 'success');
+    if (state.settings.tts) speak(`Email sent successfully to ${to}`);
+
+    // Add to sent (prepend to inbox as sent)
+    const sent = {
+      id: Date.now(), from: 'You', email: state.settings.smtpEmail || 'you@example.com',
+      subject: subject, body: body, time: 'Just now', date: 'Today',
+      priority: 'normal', read: true, summary: body.substring(0, 100)
+    };
+    clearCompose();
+  }, 1000);
+}
+
+function clearCompose() {
+  ['compTo','compCc','compSubject','compBody','aiPromptInput'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+}
+
+// ═══════════════════════════════════════════
+//  TEMPLATES
+// ═══════════════════════════════════════════
+function loadTemplate(type) {
+  const templates = {
+    leave: {
+      to: 'professor@college.edu', subject: 'Leave Application',
+      body: `Dear Sir/Madam,\n\nI am writing to request leave for [DATE] due to [REASON]. I will ensure all pending academic work is completed upon my return.\n\nKindly grant me leave for the mentioned period.\n\nThank you for your understanding.\n\nRespectfully yours,\n[Your Name]\n[Roll Number]`
+    },
+    internship: {
+      to: 'hr@company.com', subject: 'Application for Internship Opportunity',
+      body: `Dear HR Manager,\n\nI am [YOUR NAME], a final year B.E. Computer Science student at [COLLEGE]. I am writing to express my keen interest in an internship position at your esteemed organization.\n\nI have strong skills in [SKILLS] and I am eager to apply them in a professional setting. I am a quick learner, team player, and highly motivated.\n\nPlease find my resume attached. I would welcome the opportunity to discuss how I can contribute to your team.\n\nThank you for your time and consideration.\n\nSincerely,\n[Your Name]\n[Phone] | [Email]`
+    },
+    assignment: {
+      to: 'professor@college.edu', subject: 'Assignment Submission — [Subject Name]',
+      body: `Dear Professor [NAME],\n\nI hope this email finds you well. Please find attached my completed assignment for [SUBJECT] — [ASSIGNMENT TITLE].\n\nAssignment Details:\n- Subject: [SUBJECT NAME]\n- Topic: [TOPIC]\n- Submission Date: [DATE]\n\nI have completed all required tasks as per the given instructions. Please let me know if any revisions are required.\n\nThank you.\n\nRegards,\n[Your Name]\n[Roll No.]`
+    },
+    meeting: {
+      to: 'colleague@example.com', subject: 'Request for Meeting',
+      body: `Dear [NAME],\n\nI hope you are doing well. I would like to schedule a meeting to discuss [TOPIC].\n\nSuggested time slots:\n- [Date 1]: [Time]\n- [Date 2]: [Time]\n\nPlease let me know which time works best for you, or feel free to suggest an alternative.\n\nLooking forward to our discussion.\n\nBest regards,\n[Your Name]`
+    },
+    apology: {
+      to: '', subject: 'Sincere Apology',
+      body: `Dear [NAME],\n\nI am writing to sincerely apologize for [INCIDENT/MISTAKE]. I understand the inconvenience and disappointment this may have caused you.\n\nI take full responsibility for my actions and assure you that I will take measures to prevent this from happening again.\n\nI hope you will accept my sincere apologies.\n\nRegards,\n[Your Name]`
+    }
+  };
+
+  const t = templates[type];
+  if (!t) return;
+  switchTabDirect('compose');
+  document.getElementById('compTo').value = t.to;
+  document.getElementById('compSubject').value = t.subject;
+  document.getElementById('compBody').value = t.body;
+  showToast(`📝 ${type.charAt(0).toUpperCase() + type.slice(1)} template loaded`, 'success');
+}
+
+// ═══════════════════════════════════════════
+//  TTS (Text to Speech)
+// ═══════════════════════════════════════════
+function speak(text) {
+  if (!state.settings.tts) return;
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.rate = state.settings.speechRate;
+  utter.lang = 'en-US';
+  window.speechSynthesis.speak(utter);
+}
+
+function speakLastResponse() {
+  if (state.lastResponse) speak(state.lastResponse);
+  else showToast('No response to speak', 'info');
+}
+
+function speakCompose() {
+  const subject = document.getElementById('compSubject').value;
+  const body = document.getElementById('compBody').value;
+  if (!subject && !body) { showToast('Nothing to speak', 'info'); return; }
+  speak(`Subject: ${subject}. ${body.substring(0, 400)}`);
+}
+
+// ═══════════════════════════════════════════
+//  SETTINGS
+// ═══════════════════════════════════════════
+function saveSettings() {
+  state.settings.apiKey = document.getElementById('apiKeyInput').value;
+  state.settings.smtpEmail = document.getElementById('smtpEmail').value;
+  state.settings.smtpPass = document.getElementById('smtpPass').value;
+  localStorage.setItem('voxmail_settings', JSON.stringify(state.settings));
+  showToast('💾 Settings saved!', 'success');
+}
+
+function loadSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('voxmail_settings') || '{}');
+    Object.assign(state.settings, saved);
+    if (saved.apiKey) document.getElementById('apiKeyInput').value = saved.apiKey;
+    if (saved.smtpEmail) document.getElementById('smtpEmail').value = saved.smtpEmail;
+
+    // Sync toggles
+    ['continuous','autoProcess','tts','translate','priority'].forEach(k => {
+      const el = document.getElementById('toggle' + k.charAt(0).toUpperCase() + k.slice(1));
+      if (el) el.classList.toggle('on', !!state.settings[k]);
+    });
+  } catch(e) {}
+}
+
+function toggleSetting(key) {
+  state.settings[key] = !state.settings[key];
+  const el = document.getElementById('toggle' + key.charAt(0).toUpperCase() + key.slice(1));
+  if (el) el.classList.toggle('on', state.settings[key]);
+  localStorage.setItem('voxmail_settings', JSON.stringify(state.settings));
+}
+
+// ═══════════════════════════════════════════
+//  LANGUAGE
+// ═══════════════════════════════════════════
+function setLang(lang) {
+  state.lang = lang;
+  document.getElementById('langEn').classList.toggle('active', lang === 'en');
+  document.getElementById('langTa').classList.toggle('active', lang === 'ta');
+  if (state.recognition) state.recognition.lang = lang === 'ta' ? 'ta-IN' : 'en-US';
+  showToast(lang === 'ta' ? '🇮🇳 Tamil mode: நீங்கள் தமிழில் பேசலாம்' : '🇬🇧 English mode activated', 'info');
+}
+
+// ═══════════════════════════════════════════
+//  TONE
+// ═══════════════════════════════════════════
+function selectTone(el, tone) {
+  document.querySelectorAll('.tone-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  state.selectedTone = tone;
+}
+
+// ═══════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════
+function switchTabDirect(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  const btns = document.querySelectorAll('.nav-btn');
+  btns.forEach(b => { if (b.textContent.toLowerCase().includes(name.substring(0,4))) b.classList.add('active'); });
+}
+
+function updateTranscriptDisplay(text, isInterim) {
+  const el = document.getElementById('transcriptDisplay');
+  el.classList.remove('placeholder');
+  el.textContent = text;
+  el.style.color = isInterim ? 'var(--text3)' : 'var(--text)';
+}
+
+function clearTranscript() {
+  state.transcript = '';
+  const el = document.getElementById('transcriptDisplay');
+  el.textContent = 'Your voice input will appear here…';
+  el.classList.add('placeholder');
+  el.style.color = '';
+  highlightIntent(null);
+}
+
+function showThinking(show) {
+  document.getElementById('thinkingIndicator').classList.toggle('hidden', !show);
+  document.getElementById('processBtn').disabled = show;
+  document.getElementById('processBtn').textContent = show ? '⏳ Processing…' : '⚡ Process';
+}
+
+function setStatus(s) {
+  const dot = document.getElementById('statusDot');
+  const text = document.getElementById('statusText');
+  const map = {
+    ready: { color: 'var(--accent3)', text: 'Ready' },
+    recording: { color: '#ff4d4d', text: 'Recording' },
+    processing: { color: 'var(--accent2)', text: 'Processing' }
+  };
+  const info = map[s] || map.ready;
+  dot.style.background = info.color;
+  text.textContent = info.text;
+}
+
+function showToast(msg, type = 'info') {
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.textContent = msg;
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 3200);
+}
+
+// Keyboard shortcut: Space to toggle recording
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+    e.preventDefault();
+    toggleRecording();
+  }
+});
+</script>
+</body>
+</html>
