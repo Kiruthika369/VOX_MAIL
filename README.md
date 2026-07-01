@@ -59,4 +59,13 @@ Keyboard Shortcuts — Press Space to toggle voice recording
 8. Local Storage ->	Persistent user settings
 9. Google Fonts	Typography (Syne, DM Mono, Lora)
 
+📁 Project Structure
+
+voxmail/
+├── index.html              # Main application (single-file)
+├── README.md               # This file
+└── assets/                 # (Optional) Additional assets
+    ├── icons/
+    └── screenshots/
+
 
